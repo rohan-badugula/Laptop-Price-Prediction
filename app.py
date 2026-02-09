@@ -1,66 +1,81 @@
+from pathlib import Path
+import sys
+
 import streamlit as st
-import pickle
-import numpy as np
 
-# import the model
-pipe = pickle.load(open('pipe.pkl','rb'))
-df = pickle.load(open('df.pkl','rb'))
+PROJECT_ROOT = Path(__file__).resolve().parent
+SRC_DIR = PROJECT_ROOT / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
-st.title("Laptop Predictor")
+from laptop_price.inference import PredictionInput, load_metadata, predict_price
 
-# brand
-company = st.selectbox('Brand',df['Company'].unique())
+st.set_page_config(page_title="Laptop Price Predictor", page_icon="💻", layout="centered")
 
-# type of laptop
-type = st.selectbox('Type',df['TypeName'].unique())
 
-# Ram
-ram = st.selectbox('RAM(in GB)',[2,4,6,8,12,16,24,32,64])
+@st.cache_data
+def get_metadata() -> dict:
+    return load_metadata()
 
-# weight
-weight = st.number_input('Weight of the Laptop')
 
-# Touchscreen
-touchscreen = st.selectbox('Touchscreen',['No','Yes'])
+def main() -> None:
+    st.title("Laptop Price Predictor")
+    st.caption("Feature-engineered ML model served with Streamlit")
 
-# IPS
-ips = st.selectbox('IPS',['No','Yes'])
+    metadata = get_metadata()
+    options = metadata["ui_options"]
+    defaults = metadata["defaults"]
 
-# screen size
-screen_size = st.slider('Scrensize in inches', 10.0, 18.0, 13.0)
+    company = st.selectbox("Brand", options["company"])
+    type_name = st.selectbox("Laptop Type", options["type_name"])
 
-# resolution
-resolution = st.selectbox('Screen Resolution',['1920x1080','1366x768','1600x900','3840x2160','3200x1800','2880x1800','2560x1600','2560x1440','2304x1440'])
+    ram_gb = st.selectbox("RAM (GB)", options["ram_gb"])
+    weight_kg = st.number_input(
+        "Weight (kg)",
+        min_value=0.5,
+        max_value=5.0,
+        value=float(defaults["weight_kg"]),
+        step=0.01,
+    )
 
-#cpu
-cpu = st.selectbox('CPU',df['Cpu brand'].unique())
+    touchscreen = st.selectbox("Touchscreen", ["No", "Yes"])
+    ips = st.selectbox("IPS Panel", ["No", "Yes"])
 
-hdd = st.selectbox('HDD(in GB)',[0,128,256,512,1024,2048])
+    screen_size_inch = st.slider(
+        "Screen Size (inches)",
+        min_value=10.0,
+        max_value=18.0,
+        value=float(defaults["screen_size_inch"]),
+        step=0.1,
+    )
+    resolution = st.selectbox("Resolution", options["resolution"])
 
-ssd = st.selectbox('SSD(in GB)',[0,8,128,256,512,1024])
+    cpu_brand = st.selectbox("CPU Family", options["cpu_brand"])
+    hdd_gb = st.selectbox("HDD (GB)", options["hdd_gb"])
+    ssd_gb = st.selectbox("SSD (GB)", options["ssd_gb"])
+    gpu_brand = st.selectbox("GPU Brand", options["gpu_brand"])
+    os = st.selectbox("Operating System", options["os"])
 
-gpu = st.selectbox('GPU',df['Gpu brand'].unique())
+    if st.button("Predict Price", use_container_width=True):
+        payload = PredictionInput(
+            company=company,
+            type_name=type_name,
+            ram_gb=int(ram_gb),
+            weight_kg=float(weight_kg),
+            touchscreen=1 if touchscreen == "Yes" else 0,
+            ips=1 if ips == "Yes" else 0,
+            screen_size_inch=float(screen_size_inch),
+            resolution=resolution,
+            cpu_brand=cpu_brand,
+            hdd_gb=int(hdd_gb),
+            ssd_gb=int(ssd_gb),
+            gpu_brand=gpu_brand,
+            os=os,
+        )
 
-os = st.selectbox('OS',df['os'].unique())
+        predicted_price = predict_price(payload)
+        st.success(f"Estimated Laptop Price: INR {predicted_price:,.0f}")
 
-if st.button('Predict Price'):
-    # query
-    ppi = None
-    if touchscreen == 'Yes':
-        touchscreen = 1
-    else:
-        touchscreen = 0
 
-    if ips == 'Yes':
-        ips = 1
-    else:
-        ips = 0
-
-    X_res = int(resolution.split('x')[0])
-    Y_res = int(resolution.split('x')[1])
-    ppi = ((X_res**2) + (Y_res**2))**0.5/screen_size
-    query = np.array([company,type,ram,weight,touchscreen,ips,ppi,cpu,hdd,ssd,gpu,os])
-
-    query = query.reshape(1,12)
-    st.title("The predicted price of this configuration is " + str(int(np.exp(pipe.predict(query)[0]))))
-
+if __name__ == "__main__":
+    main()

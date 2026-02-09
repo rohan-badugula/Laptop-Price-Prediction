@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "laptop-price-prediction"
+version = "0.1.0"
+description = "End-to-end laptop price prediction project with Streamlit and Docker"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "joblib==1.4.2",
+  "numpy==1.26.4",
+  "pandas==2.2.3",
+  "scikit-learn==1.5.2",
+  "streamlit==1.41.1",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.3.4",
+]
